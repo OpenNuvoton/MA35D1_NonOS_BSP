@@ -296,13 +296,13 @@ static void CANFD_CalculateRamAddress(CANFD_RAM_PART_T *psConfigAddr, CANFD_ELEM
  *              bEnableLoopBack     = FALSE;
  *              bBitRateSwitch      = FALSE(CAN Mode) or TRUE(CAN FD Mode);
  *              bFDEn               = FALSE(CAN Mode) or TRUE(CAN FD Mode);
- *              CAN FD Standard ID elements = 12
- *              CAN FD Extended ID elements = 10
- *              CAN FD RX FIFO0 elements = 3
- *              CAN FD RX FIFO1 elements = 3
- *              CAN FD RX Buffer elements = 3
- *              CAN FD TX Buffer elements = 3
- *              CAN FD TX Event FOFI elements = 3
+ *              CAN FD Standard ID elements = 4
+ *              CAN FD Extended ID elements = 4
+ *              CAN FD RX FIFO0 elements = 32
+ *              CAN FD RX FIFO1 elements = 32
+ *              CAN FD RX Buffer elements = 32
+ *              CAN FD TX Buffer elements = 8
+ *              CAN FD TX Event FIFO elements = 8
 */
 void CANFD_GetDefaultConfig(CANFD_FD_T *psConfig, uint8_t u8OpMode)
 {
@@ -328,20 +328,65 @@ void CANFD_GetDefaultConfig(CANFD_FD_T *psConfig, uint8_t u8OpMode)
     /*Get the CAN FD memory address*/
     psConfig->u32MRamSize  = (uint32_t)CANFD_SRAM_SIZE;
 
-    /* CAN FD Standard message ID elements as 32 elements    */
-    psConfig->sElemSize.u32SIDFC = 4; //32;
-    /* CAN FD Extended message ID elements as 16 elements    */
-    psConfig->sElemSize.u32XIDFC = 4; //16;
-    /* CAN FD RX FIFO0 elements as 16 elements    */
+    /* CAN FD Standard message ID elements as 4 elements    */
+    psConfig->sElemSize.u32SIDFC = 4;
+    /* CAN FD Extended message ID elements as 4 elements    */
+    psConfig->sElemSize.u32XIDFC = 4;
+    /* CAN FD RX FIFO0 elements as 32 elements    */
     psConfig->sElemSize.u32RxFifo0 = 32;
-    /* CAN FD RX FIFO1 elements as 16 elements    */
+    /* CAN FD RX FIFO1 elements as 32 elements    */
     psConfig->sElemSize.u32RxFifo1 = 32;
-    /* CAN FD RX Buffer elements as 16 elements    */
+    /* CAN FD RX Buffer elements as 32 elements    */
     psConfig->sElemSize.u32RxBuf = 32;
     /* CAN FD TX Buffer elements as 8 elements    */
     psConfig->sElemSize.u32TxBuf = 8;
     /* CAN FD TX Event FIFO elements as 8 elements    */
     psConfig->sElemSize.u32TxEventFifo = 8;
+    /*Calculates the CAN FD RAM buffer address*/
+    CANFD_CalculateRamAddress(&psConfig->sMRamStartAddr, &psConfig->sElemSize);
+}
+
+/**
+ * @brief       Initialize the configuration structure with the element sizes configured by user.
+ *
+ * @param[in]   psConfig       Pointer to CAN FD configuration structure.
+ * @param[in]   u8OpMode       Setting the CAN FD Operating mode.
+ *
+ * @details     User configures psConfig->sElemSize first, then calls this function to calculate
+ *              the Message RAM address of each element. psConfig->sElemSize is not modified.
+ *              The other members are set to the default value:
+ *              sNormBitRate.u32BitRate   = 500000bps;
+ *              u32DataBaudRate     = 0(CAN mode) or 1000000(CAN FD mode) ;
+ *              u32MRamSize         = 8k bytes (2k words);
+ *              bEnableLoopBack     = FALSE;
+ *              bBitRateSwitch      = FALSE(CAN Mode) or TRUE(CAN FD Mode);
+ *              bFDEn               = FALSE(CAN Mode) or TRUE(CAN FD Mode);
+ *              psConfig must be zero-initialized before configuring psConfig->sElemSize.
+ *              An element with size 0 is not allocated.
+ *              The total size of all elements must not exceed the Message RAM size (8k bytes).
+*/
+void CANFD_InitConfig(CANFD_FD_T *psConfig, uint8_t u8OpMode)
+{
+    psConfig->sBtConfig.sNormBitRate.u32BitRate = 500000;
+
+    if (u8OpMode == CANFD_OP_CAN_MODE)
+    {
+        psConfig->sBtConfig.sDataBitRate.u32BitRate = 0;
+        psConfig->sBtConfig.bFDEn = FALSE;
+        psConfig->sBtConfig.bBitRateSwitch = FALSE;
+    }
+    else
+    {
+        psConfig->sBtConfig.sDataBitRate.u32BitRate = 1000000;
+        psConfig->sBtConfig.bFDEn = TRUE;
+        psConfig->sBtConfig.bBitRateSwitch = TRUE;
+    }
+
+    /*Disable the Internal Loopback mode */
+    psConfig->sBtConfig.bEnableLoopBack = FALSE;
+    /*Get the CAN FD memory address*/
+    psConfig->u32MRamSize  = (uint32_t)CANFD_SRAM_SIZE;
+
     /*Calculates the CAN FD RAM buffer address*/
     CANFD_CalculateRamAddress(&psConfig->sMRamStartAddr, &psConfig->sElemSize);
 }
