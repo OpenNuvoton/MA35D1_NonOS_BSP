@@ -28,6 +28,8 @@
   *             - \ref PDMA2_RST
   *             - \ref PDMA3_RST
   *             - \ref DISPC_RST
+  *             - \ref CCAP0_RST
+  *             - \ref CCAP1_RST
   *             - \ref VCAP0_RST
   *             - \ref VCAP1_RST
   *             - \ref GFX_RST
@@ -41,7 +43,6 @@
   *             - \ref HSUSBH0_RST
   *             - \ref HSUSBH1_RST
   *             - \ref HSUSBD_RST
-  *             - \ref USBHL_RST
   *             - \ref SDH0_RST
   *             - \ref SDH1_RST
   *             - \ref NAND_RST
@@ -114,7 +115,10 @@
   *             - \ref SSMCC_RST
   *             - \ref SSPCC_RST
   *
-  * @details    This function reset selected module.
+  * @details    This function asserts and then releases reset for the selected module.
+  *             For MCTLP_RST, it waits until the reset-release procedure completes.
+  * @note       The corresponding register write protection must be disabled and the
+  *             caller must have write access according to the peripheral security attribute.
   */
 void SYS_ResetModule(uint32_t u32ModuleIndex)
 {
@@ -122,7 +126,7 @@ void SYS_ResetModule(uint32_t u32ModuleIndex)
 
     /* Generate reset signal to the corresponding module */
     u32tmpVal = (1UL << (u32ModuleIndex & 0x00ffffffUL));
-    u32tmpAddr =  ptr_to_u32(&SYS->IPRST0 + (u32ModuleIndex >> 24UL));
+    u32tmpAddr = ptr_to_u32(&SYS->IPRST0) + (u32ModuleIndex >> 24UL);
     M32(u32tmpAddr) |= u32tmpVal;
 
     /* Release corresponding module from reset state */

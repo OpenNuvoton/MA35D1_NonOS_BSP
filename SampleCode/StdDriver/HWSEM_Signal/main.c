@@ -49,8 +49,7 @@ void HWSEM_Init()
 	CLK_EnableModuleClock(HWS_MODULE);
 
 	// Reset HWSEM
-    SYS->IPRST0 = SYS_IPRST0_HWSEMRST_Msk;
-    SYS->IPRST0 = 0;
+    SYS_ResetModule(HWSEM_RST);
 
 	HWSEM_ENABLE_INT(HWSEM0, HWSEM_CH_CM4);
 

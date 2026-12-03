@@ -81,7 +81,7 @@ void CCAP_SetFreq(uint32_t u32SensorFreq)
 		CLK_EnableModuleClock(CCAP1_MODULE);
 
 		/* Reset IP */
-		//SYS_ResetModule(CCAP0_RST);
+		//SYS_ResetModule(CCAP1_RST);
 
 		/* Select CCAP0 clock source from HXT */
 		CLK_SetModuleClock(CCAP1_MODULE, CLK_CLKSEL0_CCAP1SEL_HXT, CLK_CLKDIV1_CCAP1(1));

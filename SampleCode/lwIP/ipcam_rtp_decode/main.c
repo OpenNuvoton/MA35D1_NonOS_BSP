@@ -243,8 +243,7 @@ void SYS_Init(void)
 
     /* HWSEM for DDR */
     CLK_EnableModuleClock(HWS_MODULE);
-    SYS->IPRST0 = SYS_IPRST0_HWSEMRST_Msk;
-    SYS->IPRST0 = 0;
+    SYS_ResetModule(HWSEM_RST);
 
     /* Do not lock SYS registers to make debugging easier */
     //SYS_LockReg();

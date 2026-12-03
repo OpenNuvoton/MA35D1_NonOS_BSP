@@ -89,8 +89,7 @@ void SYS_Init()
     CLK_EnableModuleClock(HWS_MODULE);
 
     // Reset HWSEM
-    SYS->IPRST0 = SYS_IPRST0_HWSEMRST_Msk;
-    SYS->IPRST0 = 0;
+    SYS_ResetModule(HWSEM_RST);
 
     /* Enable global timer */
     global_timer_init();

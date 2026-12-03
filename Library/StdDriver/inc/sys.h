@@ -28,15 +28,18 @@ extern "C"
 
 
 /*---------------------------------------------------------------------------------------------------------*/
-/*  Module Reset Control Resister constant definitions.                                                    */
+/*  Module Reset Control Register constant definitions.                                                    */
 /*---------------------------------------------------------------------------------------------------------*/
+/* Bits [31:24]: byte offset from IPRST0; bits [23:0]: reset bit position. */
 #define PDMA0_RST           ((0UL<<24) | SYS_IPRST0_PDMA0RST_Pos)       /*!< Reset PDMA0 \hideinitializer */
 #define PDMA1_RST           ((0UL<<24) | SYS_IPRST0_PDMA1RST_Pos)       /*!< Reset PDMA1 \hideinitializer */
 #define PDMA2_RST           ((0UL<<24) | SYS_IPRST0_PDMA2RST_Pos)       /*!< Reset PDMA2 \hideinitializer */
 #define PDMA3_RST           ((0UL<<24) | SYS_IPRST0_PDMA3RST_Pos)       /*!< Reset PDMA3 \hideinitializer */
 #define DISPC_RST           ((0UL<<24) | SYS_IPRST0_DISPCRST_Pos)       /*!< Reset DISPC \hideinitializer */
-#define VCAP0_RST           ((0UL<<24) | SYS_IPRST0_VCAP0RST_Pos)       /*!< Reset VCAP0 \hideinitializer */
-#define VCAP1_RST           ((0UL<<24) | SYS_IPRST0_VCAP1RST_Pos)       /*!< Reset VCAP1 \hideinitializer */
+#define CCAP0_RST           ((0UL<<24) | SYS_IPRST0_CCAP0RST_Pos)       /*!< Reset CCAP0 \hideinitializer */
+#define CCAP1_RST           ((0UL<<24) | SYS_IPRST0_CCAP1RST_Pos)       /*!< Reset CCAP1 \hideinitializer */
+#define VCAP0_RST           CCAP0_RST                                 /*!< Compatibility alias for CCAP0_RST \hideinitializer */
+#define VCAP1_RST           CCAP1_RST                                 /*!< Compatibility alias for CCAP1_RST \hideinitializer */
 #define GFX_RST             ((0UL<<24) | SYS_IPRST0_GFXRST_Pos)         /*!< Reset GFX \hideinitializer */
 #define VDEC_RST            ((0UL<<24) | SYS_IPRST0_VDECRST_Pos)        /*!< Reset VDEC \hideinitializer */
 #define WRHO0_RST           ((0UL<<24) | SYS_IPRST0_WRHO0RST_Pos)       /*!< Reset WRHO0 \hideinitializer */
@@ -48,7 +51,6 @@ extern "C"
 #define HSUSBH0_RST         ((0UL<<24) | SYS_IPRST0_HSUSBH0RST_Pos)     /*!< Reset HSUSBH0 \hideinitializer */
 #define HSUSBH1_RST         ((0UL<<24) | SYS_IPRST0_HSUSBH1RST_Pos)     /*!< Reset HSUSBH1 \hideinitializer */
 #define HSUSBD_RST          ((0UL<<24) | SYS_IPRST0_HSUSBDRST_Pos)      /*!< Reset HSUSBD \hideinitializer */
-#define USBHL_RST           ((0UL<<24) | SYS_IPRST0_USBHLRST_Pos)       /*!< Reset USBHL \hideinitializer */
 #define SDH0_RST            ((0UL<<24) | SYS_IPRST0_SDH0RST_Pos)        /*!< Reset SDH0 \hideinitializer */
 #define SDH1_RST            ((0UL<<24) | SYS_IPRST0_SDH1RST_Pos)        /*!< Reset SDH1 \hideinitializer */
 #define NAND_RST            ((0UL<<24) | SYS_IPRST0_NANDRST_Pos)        /*!< Reset NAND \hideinitializer */
@@ -95,34 +97,34 @@ extern "C"
 #define CANFD2_RST          ((8UL<<24) | SYS_IPRST2_CANFD2RST_Pos)      /*!< Reset CANFD2 \hideinitializer */
 #define ADC0_RST            ((8UL<<24) | SYS_IPRST2_ADC0RST_Pos)        /*!< Reset ADC0 \hideinitializer */
 
-#define TMR4_RST            ((16UL<<24) | SYS_IPRST3_TMR4RST_Pos)       /*!< Reset TMR4 \hideinitializer */
-#define TMR5_RST            ((16UL<<24) | SYS_IPRST3_TMR5RST_Pos)       /*!< Reset TMR5 \hideinitializer */
-#define TMR6_RST            ((16UL<<24) | SYS_IPRST3_TMR6RST_Pos)       /*!< Reset TMR6 \hideinitializer */
-#define TMR7_RST            ((16UL<<24) | SYS_IPRST3_TMR7RST_Pos)       /*!< Reset TMR7 \hideinitializer */
-#define TMR8_RST            ((16UL<<24) | SYS_IPRST3_TMR8RST_Pos)       /*!< Reset TMR8 \hideinitializer */
-#define TMR9_RST            ((16UL<<24) | SYS_IPRST3_TMR9RST_Pos)       /*!< Reset TMR9 \hideinitializer */
-#define TMR10_RST           ((16UL<<24) | SYS_IPRST3_TMR10RST_Pos)      /*!< Reset TMR10 \hideinitializer */
-#define TMR11_RST           ((16UL<<24) | SYS_IPRST3_TMR11RST_Pos)      /*!< Reset TMR11 \hideinitializer */
-#define UART8_RST           ((16UL<<24) | SYS_IPRST3_UART8RST_Pos)      /*!< Reset UART8 \hideinitializer */
-#define UART9_RST           ((16UL<<24) | SYS_IPRST3_UART9RST_Pos)      /*!< Reset UART9 \hideinitializer */
-#define UART10_RST          ((16UL<<24) | SYS_IPRST3_UART10RST_Pos)     /*!< Reset UART10 \hideinitializer */
-#define UART11_RST          ((16UL<<24) | SYS_IPRST3_UART11RST_Pos)     /*!< Reset UART11 \hideinitializer */
-#define UART12_RST          ((16UL<<24) | SYS_IPRST3_UART12RST_Pos)     /*!< Reset UART12 \hideinitializer */
-#define UART13_RST          ((16UL<<24) | SYS_IPRST3_UART13RST_Pos)     /*!< Reset UART13 \hideinitializer */
-#define UART14_RST          ((16UL<<24) | SYS_IPRST3_UART14RST_Pos)     /*!< Reset UART14 \hideinitializer */
-#define UART15_RST          ((16UL<<24) | SYS_IPRST3_UART15RST_Pos)     /*!< Reset UART15 \hideinitializer */
-#define UART16_RST          ((16UL<<24) | SYS_IPRST3_UART16RST_Pos)     /*!< Reset UART16 \hideinitializer */
-#define I2S1_RST            ((16UL<<24) | SYS_IPRST3_I2S1RST_Pos)       /*!< Reset I2S1 \hideinitializer */
-#define I2C4_RST            ((16UL<<24) | SYS_IPRST3_I2C4RST_Pos)       /*!< Reset I2C4 \hideinitializer */
-#define I2C5_RST            ((16UL<<24) | SYS_IPRST3_I2C5RST_Pos)       /*!< Reset I2C5 \hideinitializer */
-#define EPWM2_RST           ((16UL<<24) | SYS_IPRST3_EPWM2RST_Pos)      /*!< Reset EPWM2 \hideinitializer */
-#define ECAP2_RST           ((16UL<<24) | SYS_IPRST3_ECAP2RST_Pos)      /*!< Reset ECAP2 \hideinitializer */
-#define QEI2_RST            ((16UL<<24) | SYS_IPRST3_QEI2RST_Pos)       /*!< Reset QEI2 \hideinitializer */
-#define CANFD3_RST          ((16UL<<24) | SYS_IPRST3_CANFD3RST_Pos)     /*!< Reset MCAN3 \hideinitializer */
-#define KPI_RST             ((16UL<<24) | SYS_IPRST3_KPIRST_Pos)        /*!< Reset KPI \hideinitializer */
-#define GIC_RST             ((16UL<<24) | SYS_IPRST3_GICRST_Pos)        /*!< Reset GIC \hideinitializer */
-#define SSMCC_RST           ((16UL<<24) | SYS_IPRST3_SSMCCRST_Pos)      /*!< Reset SSMCC \hideinitializer */
-#define SSPCC_RST           ((16UL<<24) | SYS_IPRST3_SSPCCRST_Pos)      /*!< Reset SSPCC \hideinitializer */
+#define TMR4_RST            ((12UL<<24) | SYS_IPRST3_TMR4RST_Pos)       /*!< Reset TMR4 \hideinitializer */
+#define TMR5_RST            ((12UL<<24) | SYS_IPRST3_TMR5RST_Pos)       /*!< Reset TMR5 \hideinitializer */
+#define TMR6_RST            ((12UL<<24) | SYS_IPRST3_TMR6RST_Pos)       /*!< Reset TMR6 \hideinitializer */
+#define TMR7_RST            ((12UL<<24) | SYS_IPRST3_TMR7RST_Pos)       /*!< Reset TMR7 \hideinitializer */
+#define TMR8_RST            ((12UL<<24) | SYS_IPRST3_TMR8RST_Pos)       /*!< Reset TMR8 \hideinitializer */
+#define TMR9_RST            ((12UL<<24) | SYS_IPRST3_TMR9RST_Pos)       /*!< Reset TMR9 \hideinitializer */
+#define TMR10_RST           ((12UL<<24) | SYS_IPRST3_TMR10RST_Pos)      /*!< Reset TMR10 \hideinitializer */
+#define TMR11_RST           ((12UL<<24) | SYS_IPRST3_TMR11RST_Pos)      /*!< Reset TMR11 \hideinitializer */
+#define UART8_RST           ((12UL<<24) | SYS_IPRST3_UART8RST_Pos)      /*!< Reset UART8 \hideinitializer */
+#define UART9_RST           ((12UL<<24) | SYS_IPRST3_UART9RST_Pos)      /*!< Reset UART9 \hideinitializer */
+#define UART10_RST          ((12UL<<24) | SYS_IPRST3_UART10RST_Pos)     /*!< Reset UART10 \hideinitializer */
+#define UART11_RST          ((12UL<<24) | SYS_IPRST3_UART11RST_Pos)     /*!< Reset UART11 \hideinitializer */
+#define UART12_RST          ((12UL<<24) | SYS_IPRST3_UART12RST_Pos)     /*!< Reset UART12 \hideinitializer */
+#define UART13_RST          ((12UL<<24) | SYS_IPRST3_UART13RST_Pos)     /*!< Reset UART13 \hideinitializer */
+#define UART14_RST          ((12UL<<24) | SYS_IPRST3_UART14RST_Pos)     /*!< Reset UART14 \hideinitializer */
+#define UART15_RST          ((12UL<<24) | SYS_IPRST3_UART15RST_Pos)     /*!< Reset UART15 \hideinitializer */
+#define UART16_RST          ((12UL<<24) | SYS_IPRST3_UART16RST_Pos)     /*!< Reset UART16 \hideinitializer */
+#define I2S1_RST            ((12UL<<24) | SYS_IPRST3_I2S1RST_Pos)       /*!< Reset I2S1 \hideinitializer */
+#define I2C4_RST            ((12UL<<24) | SYS_IPRST3_I2C4RST_Pos)       /*!< Reset I2C4 \hideinitializer */
+#define I2C5_RST            ((12UL<<24) | SYS_IPRST3_I2C5RST_Pos)       /*!< Reset I2C5 \hideinitializer */
+#define EPWM2_RST           ((12UL<<24) | SYS_IPRST3_EPWM2RST_Pos)      /*!< Reset EPWM2 \hideinitializer */
+#define ECAP2_RST           ((12UL<<24) | SYS_IPRST3_ECAP2RST_Pos)      /*!< Reset ECAP2 \hideinitializer */
+#define QEI2_RST            ((12UL<<24) | SYS_IPRST3_QEI2RST_Pos)       /*!< Reset QEI2 \hideinitializer */
+#define CANFD3_RST          ((12UL<<24) | SYS_IPRST3_CANFD3RST_Pos)     /*!< Reset MCAN3 \hideinitializer */
+#define KPI_RST             ((12UL<<24) | SYS_IPRST3_KPIRST_Pos)        /*!< Reset KPI \hideinitializer */
+#define GIC_RST             ((12UL<<24) | SYS_IPRST3_GICRST_Pos)        /*!< Reset GIC \hideinitializer */
+#define SSMCC_RST           ((12UL<<24) | SYS_IPRST3_SSMCCRST_Pos)      /*!< Reset SSMCC \hideinitializer */
+#define SSPCC_RST           ((12UL<<24) | SYS_IPRST3_SSPCCRST_Pos)      /*!< Reset SSPCC \hideinitializer */
 
 /*---------------------------------------------------------------------------------------------------------*/
 /*  Multi-Function constant definitions.                                                                   */
