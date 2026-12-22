@@ -5,19 +5,16 @@
  *
  * @details  This file manages the USB transport logic for the video pipeline:
  *           - Implements HSUSBD interrupt handling (GINTSTS) and enumeration.
- *           - Configures Endpoint 1 (EP1) as a Bulk-OUT and Bulk-IN interface
- *             for high-throughput H.264 bitstream reception.
- *           - Utilizes Dedicated DMA (DDMA) with descriptor chains to offload
- *             CPU during large data transfers.
+ *           - Configures EP1 Bulk OUT (0x01) and Bulk IN (0x81).
+ *           - Arms one DDMA descriptor per receive, up to 16 KiB.
  *           - Provides abstraction APIs (usbd_vsink_bulk_rx/tx) for the upper-layer
  *             video decoding task to fetch raw bitstream data.
  *
- * @note     - The implementation uses a Bulk-based transport (often used in UVC
- *             uncompressed or custom H.264 streaming) rather than Isochronous.
+ * @note     - This is a custom bulk transport, not a UVC camera interface.
  *           - Ensure the DMA descriptors (ddma_ep1_out) are aligned to 32 bytes
  *             for hardware compatibility.
- *           - Current inquiry data identifies as "Nuvoton USB Mass Storage",
- *             which serves as the base framework for the custom video sink.
+ *           - The inquiry/mode-page arrays below are inherited template data;
+ *             they do not implement a USB mass-storage command protocol.
  *
  * @copyright (C) 2026 Nuvoton Technology Corp. All rights reserved.
  *****************************************************************************/
@@ -26,6 +23,8 @@
 #include "NuMicro.h"
 #include "hsusbd.h"
 #include "usbd_video_sink.h"
+#include "FreeRTOS.h"
+#include "task.h"
 
 /******************************************************************************/
 /* Global parameters                                                          */
@@ -36,6 +35,17 @@ S_HSUSBD_DMA_DESC_T ddma_ep1_out[4] __attribute__((aligned(32)));
 
 /* USB flow control variables */
 uint8_t volatile g_u8EP1InReady = 0, g_u8EP1OutReady = 0;
+static volatile uint32_t usb_rx_done_us;
+/* IRQs advance the generation on reset/deconfiguration. The task must discard
+ * an in-flight receive from the previous USB session before reusing its buffer. */
+static volatile uint32_t usb_rx_generation;
+static volatile uint32_t usb_rx_ep_status;
+static uint32_t usb_rx_generation_seen;
+static int usb_rx_active;
+static void *usb_rx_buffer;
+
+#define USB_RX_WAIT_US       100000U
+#define USB_RX_STOP_US        20000U
 
 extern uint32_t g_u32EpStallLock;
 
@@ -151,7 +161,7 @@ void HSUSBD_IRQHandler(void)
     if (intr_status & HSUSBD_GINTSTS_USBRst_Msk)
     {
         // sysprintf("\n\nReset interrupt - (SYS_MISCISR):0x%x\n", SYS->MISCISR);
-        fflush(stdout);
+        usb_rx_generation++;
         HSUSBD->GINTSTS = HSUSBD_GINTSTS_USBRst_Msk;
 
         /************************************/
@@ -161,8 +171,6 @@ void HSUSBD_IRQHandler(void)
             if (g_u8ResetAvailable)
             {
                 // sysprintf("got reset (%d)!!\n", g_u8ResetAvailable);
-                fflush(stdout);
-
                 g_hsusbd_Configured = 0;
 
                 HSUSBD_SET_ADDR(0);
@@ -234,7 +242,17 @@ void HSUSBD_IRQHandler(void)
             if (ep_intr_status & HSUSBD_DOEPINT_SetUp_Msk)
             {
                 if (gEp0State == WAIT_FOR_SETUP)
+                {
                     HSUSBD_ProcessSetupPacket();
+                    /* The shared driver marks SET_CONFIGURATION(0) configured. */
+                    if (gUsbCmd.bmRequestType == 0 &&
+                        gUsbCmd.bRequest == SET_CONFIGURATION &&
+                        gUsbCmd.wValue == 0)
+                    {
+                        g_hsusbd_Configured = 0;
+                        usb_rx_generation++;
+                    }
+                }
             }
             if (ep_intr_status & HSUSBD_DOEPINT_XferCompl_Msk)
             {
@@ -251,9 +269,12 @@ void HSUSBD_IRQHandler(void)
         {
             ep_intr_status = HSUSBD->OEP[EP1].DOEPINT;
             HSUSBD->OEP[EP1].DOEPINT = ep_intr_status;
+            usb_rx_ep_status |= ep_intr_status;
 
             if (ep_intr_status & HSUSBD_DOEPINT_XferCompl_Msk)
             {
+                usb_rx_done_us = vsink_time_us();
+                __DMB();
                 g_u8EP1OutReady = 1;
             }
         }
@@ -355,35 +376,138 @@ int usbd_vsink_bulk_tx(void *buff, uint32_t len)
     }
 }
 
-int usbd_vsink_bulk_rx(void *buff)
+void usbd_vsink_rx_stop(void)
 {
-    S_HSUSBD_DMA_DESC_T *desc;
+    uint64_t flags;
     uint32_t t0;
+    int disabling;
 
-    desc = nc_ptr(&ddma_ep1_out[0]);
+    if (!usb_rx_active)
+        return;
 
-    desc->buf = ptr_to_u32(buff);
-    desc->status.d32 = 0;
-    desc->status.d32 = 0x0;
-    desc->status.b.bytes = VSINK_CHUNK_SIZE;
-    desc->status.b.bs = 0x0;
-    desc->status.b.l = 1;
-    desc->status.b.ioc = 1;
-    __DSB();
-
-    g_u8EP1OutReady = 0;
-    HSUSBD->OEP[1].DOEPDMA = ptr_to_u32(desc);
-    HSUSBD->OEP[1].DOEPCTL |= (HSUSBD_DOEPCTL_EPEna_Msk | HSUSBD_DOEPCTL_CNAK_Msk);
-
-    while (HSUSBD_IS_ATTACHED() && g_hsusbd_Configured)
+    flags = vsink_irq_save();
+    disabling = (HSUSBD->OEP[EP1].DOEPCTL &
+                 HSUSBD_DOEPCTL_EPEna_Msk) != 0;
+    if (disabling)
     {
+        usb_rx_ep_status &= ~HSUSBD_DOEPINT_EPDisbld_Msk;
+        HSUSBD->OEP[EP1].DOEPCTL |=
+            HSUSBD_DOEPCTL_EPDis_Msk | HSUSBD_DOEPCTL_SNAK_Msk;
+    }
+    __DSB();
+    vsink_irq_restore(flags);
+
+    t0 = vsink_time_us();
+    do
+    {
+        uint32_t status = usb_rx_ep_status | HSUSBD->OEP[EP1].DOEPINT;
+
+        if (!(HSUSBD->OEP[EP1].DOEPCTL & HSUSBD_DOEPCTL_EPEna_Msk) &&
+            (!disabling || (status & HSUSBD_DOEPINT_EPDisbld_Msk)) &&
+            (HSUSBD->GRSTCTL & HSUSBD_GRSTCTL_AHBIdle_Msk))
+        {
+            __DSB();
+            usb_rx_active = 0;
+            return;
+        }
+        vTaskDelay(1);
+    } while ((uint32_t)(vsink_time_us() - t0) < USB_RX_STOP_US);
+
+    /* Never release a buffer to the ring while the old DMA can still own it. */
+    sysprintf("USB RX stop timeout; resetting controller, re-enumeration required\n");
+    IRQ_Disable((IRQn_ID_t)HSUSBD_IRQn);
+    SYS_ResetModule(HSUSBD_RST);
+    __DSB();
+    usb_rx_active = 0;
+    g_hsusbd_Configured = 0;
+    g_u8ResetAvailable = 0;
+    HSUSBD_Open(&gsHSInfo, usbd_vsink_class_request, NULL);
+    usbd_vsink_config();
+    IRQ_Enable((IRQn_ID_t)HSUSBD_IRQn);
+}
+
+int usbd_vsink_bulk_rx(void *buff, uint32_t *received_us)
+{
+    S_HSUSBD_DMA_DESC_T *desc = nc_ptr(&ddma_ep1_out[0]);
+    uint32_t t0 = vsink_time_us();
+    uint64_t flags;
+
+    /* Buffer ownership lasts across 0-return wait slices. Only completion or
+     * usbd_vsink_rx_stop releases it; callers must retry the same address. */
+    if (!usb_rx_active)
+    {
+        flags = vsink_irq_save();
+        if (usb_rx_generation_seen != usb_rx_generation ||
+            !HSUSBD_IS_ATTACHED() || !g_hsusbd_Configured)
+        {
+            usb_rx_generation_seen = usb_rx_generation;
+            vsink_irq_restore(flags);
+            return -1;
+        }
+
+        HSUSBD->OEP[EP1].DOEPINT = HSUSBD->OEP[EP1].DOEPINT;
+        usb_rx_ep_status = 0;
+        g_u8EP1OutReady = 0;
+        desc->buf = ptr_to_u32(buff);
+        desc->status.d32 = 0;
+        desc->status.b.bytes = VSINK_CHUNK_SIZE;
+        desc->status.b.bs = 0;
+        desc->status.b.l = 1;
+        desc->status.b.ioc = 1;
+        usb_rx_buffer = buff;
+        usb_rx_active = 1;
+        __DSB();
+        HSUSBD->OEP[EP1].DOEPDMA = ptr_to_u32(desc);
+        HSUSBD->OEP[EP1].DOEPCTL |=
+            HSUSBD_DOEPCTL_EPEna_Msk | HSUSBD_DOEPCTL_CNAK_Msk;
+        __DSB();
+        vsink_irq_restore(flags);
+    }
+    else if (usb_rx_buffer != buff)
+    {
+        sysprintf("USB RX buffer changed while DMA pending\n");
+        usbd_vsink_rx_stop();
+        return -1;
+    }
+
+    for (;;)
+    {
+        if (usb_rx_generation_seen != usb_rx_generation ||
+            !HSUSBD_IS_ATTACHED() || !g_hsusbd_Configured)
+        {
+            usbd_vsink_rx_stop();
+            usb_rx_generation_seen = usb_rx_generation;
+            return -1;
+        }
+        if (usb_rx_ep_status & HSUSBD_DOEPINT_AHBErr_Msk)
+        {
+            sysprintf("USB RX DMA error: EP1 status=0x%x\n", usb_rx_ep_status);
+            usbd_vsink_rx_stop();
+            return -1;
+        }
         if (g_u8EP1OutReady)
         {
-            if (desc->status.b.bytes >= VSINK_CHUNK_SIZE)
-                return 0;
-
+            __DMB();
+            usb_rx_active = 0;
+            if (desc->status.b.bytes > VSINK_CHUNK_SIZE)
+            {
+                sysprintf("USB RX invalid DMA status: 0x%x\n", desc->status.d32);
+                return -1;
+            }
+            /* T1 is captured by the completion IRQ for this whole USB chunk,
+             * not by the host and not per H.264 frame or byte. */
+            *received_us = usb_rx_done_us;
             return (VSINK_CHUNK_SIZE - desc->status.b.bytes);
         }
+
+        /* A timeout is only a wait slice, NOT permission to re-arm this DMA. */
+        if ((uint32_t)(vsink_time_us() - t0) >= USB_RX_WAIT_US)
+            return 0;
+
+        /*
+         * This sample's HWSEM critical sections do not mask local IRQs.
+         * Avoid introducing a kernel-calling ISR; block for one tick instead.
+         */
+        vTaskDelay(1);
     }
-    return -1;
 }

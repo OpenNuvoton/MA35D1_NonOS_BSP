@@ -147,7 +147,8 @@ static struct remoteproc *platform_create_rproc(int proc_index, int rsc_index)
 
     (void)proc_index;
     rsc_table = get_resource_table(rsc_index, &rsc_size);
-    /* Copy resource table from local to shared momory */
+    /* Publish this firmware's table at the agreed physical address. Core0 must
+     * reserve the region and use the same Nuvoton AMP descriptor protocol. */
     memcpy((void *)resource_table_shmem, rsc_table, rsc_size);
     rsc_table = (void *)resource_table_shmem;
 
@@ -165,7 +166,8 @@ static struct remoteproc *platform_create_rproc(int proc_index, int rsc_index)
                             NORM_NSHARED_NCACHE | PRIV_RW_USER_RW,
                             &rproc_prime.rsc_io);
 
-    /* mmap shared memory */
+    /* RPMsg shared memory is non-cacheable; this is unrelated to the optional
+     * cached H.264 parser buffer maintained in video_task.c. */
     pa = SHARED_MEM_PA;
     (void *)remoteproc_mmap(&rproc_prime, &pa, NULL, SHARED_MEM_SIZE,
                             NORM_NSHARED_NCACHE | PRIV_RW_USER_RW, NULL);

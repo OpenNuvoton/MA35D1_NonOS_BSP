@@ -2,6 +2,8 @@
 #include "hsusbd.h"
 #include "usbd_video_sink.h"
 
+/* Custom bulk device: VID/PID come from the firmware header. The host utility
+ * must use the same pair; no UVC descriptors or class requests are provided. */
 uint8_t gu8DeviceDescriptor[] __attribute__((aligned(32))) =
 {
     LEN_DEVICE,     /* bLength */

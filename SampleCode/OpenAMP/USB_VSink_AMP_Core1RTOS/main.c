@@ -3,29 +3,17 @@
  *
  * @brief    Project: USB_VSink_AMP_Core1RTOS
  *           
- *           This project demonstrates a real-time H.264 video decoding pipeline
- *           on MA35D1 Core1 (A35) running FreeRTOS. It receives H.264 bitstreams 
- *           from a PC via USB and outputs to a MIPI display.
+ *           MA35D1 Core1 (Cortex-A35) FreeRTOS example: receive an Annex-B
+ *           H.264 stream over USB Bulk OUT, decode with VC8000, and send
+ *           RGB888 PP output to a 1024x600 parallel RGB LCD.
  *
- *           Key Features:
- *           - USB Video Sink: Receives raw H.264 bitstream from PC Host.
- *           - Hardware Decoding: Utilizes on-chip VC8000 VPU for high-performance,
- *             low-latency H.264 real-time decoding.
- *           - Display Output: Drives 1280 x 720 resolution RGB888 30 fps output
- *           - AMP Communication: Coexistence with Core0 (Linux) using Nuvoton 
- *             standard AMP protocol for system synchronization.
+ *           USB and video tasks exchange bytes through a Core1-local ring.
+ *           Separate Nuvoton AMP endpoints exchange test traffic with Core0;
+ *           the H.264 stream does not pass through RPMsg.
  *
- *           System Pipeline:
- *           [PC Host] --(H.264 Stream)--> [USB Device] --> [Core1 FreeRTOS]
- *                                                               |
- *                                                   [VC8000 HW Decoder]
- *                                                               |
- *           [1280x720 MIPI Panel] <--(RGB/YUV Data)-- [Display Controller]
- *
- * @note     - VC8000 VPU is controlled by Core1 for deterministic latency.
- *           - Shared memory buffers are optimized for zero-copy handoff between
- *             the USB stack, Decoder, and Display Unit.
- *           - Debug messages are output through UART16 (115200-8N1).
+ * @note     - Core0 must launch Core1 and reserve its memory/peripherals.
+ *           - See README.md for BSP dependencies and host PID requirements.
+ *           - Debug messages use UART16 (115200-8N1).
  *
  * @copyright (C) 2026 Nuvoton Technology Corp. All rights reserved.
  *****************************************************************************/
@@ -43,7 +31,8 @@ int ReadTaskB_cb(struct rpmsg_endpoint *ept, void *data, size_t len,
 void vPollTaskB(void *pvParameters);
 void vSendTaskB(void *pvParameters);
 
-/* User defined endpoints */
+/* Match Core0's endpoint names and opposite directions. These are AMP test
+ * channels, not a video transport or a decoder-control protocol. */
 struct amp_endpoint eptinst[] = {
     {{"eptA->B", EPT_TYPE_RX}, ReadTaskB_cb, vPollTaskB},        /* Task B */
     {{"eptB->A", EPT_TYPE_TX, TASKB_TX_SIZE}, NULL, vSendTaskB}, /* Task B */
@@ -88,7 +77,8 @@ void SYS_Init()
     CLK_EnableModuleClock(HWS_MODULE);
 
     // Reset HWSEM
-    SYS_ResetModule(HWSEM_RST);
+    SYS->IPRST0 = SYS_IPRST0_HWSEMRST_Msk;
+    SYS->IPRST0 = 0;
 
     /* Enable global timer */
     global_timer_init();
@@ -294,6 +284,8 @@ void vEndpointCreateTask(void *pvParameters)
 
     for (;;) {
         if (ma35_rpmsg_remote_ready()) {
+            /* Endpoint tasks are created only after the peer is ready.
+             * UART 'r' notifies this task to recreate them after amp_close(). */
             amp_open(rpdev);
             delay = ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         }
@@ -323,6 +315,8 @@ void vCmdTask(void *pvParameters)
             case '1':
                 amp_destroy_ept(&amp_ept[c - '0']);
                 break;
+            /* Legacy template cases: this example has only endpoints 0 and 1.
+             * Do not issue '2' or '3'; those indices are out of range. */
             case '2':
                 amp_destroy_ept(&amp_ept[c - '0']);
                 break;
@@ -387,7 +381,8 @@ int main(void)
     sysprintf("Please refer to source code for detailed command info.\n\n");
     fflush(stdout);
 
-    /* Initialize platform */
+    /* Publish the AMP resource table/shared rings before creating endpoints.
+     * The Core0 loader and peer configuration are outside this example. */
     ret = platform_init(0, NULL, &platform);
     if (ret) {
         sysprintf("Failed to initialize platform.\r\n");
@@ -411,10 +406,14 @@ int main(void)
     xTaskCreate(vCmdTask, "CmdTask", configMINIMAL_STACK_SIZE, eptinst,
                 tskIDLE_PRIORITY + 1, NULL);
 
+    /* usbd_init starts TIMER2 (the video diagnostics clock) and queues the
+     * USB task. Initialize display/callbacks before either worker can run. */
     usbd_init();
 
     video_init();
 
+    /* USB/video/CreateEpt/CmdTask use idle+1; AMP Tx/Rx workers use idle+2.
+     * Existing vTaskDelay points yield while waiting for input or the peer. */
     vTaskStartScheduler();
 
     /* Should never be reached */

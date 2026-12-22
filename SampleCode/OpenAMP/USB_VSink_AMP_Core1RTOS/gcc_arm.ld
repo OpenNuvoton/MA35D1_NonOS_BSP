@@ -8,6 +8,8 @@
 _STACK_SIZE = DEFINED(_STACK_SIZE) ? _STACK_SIZE : 0x4000;
 _HEAP_SIZE = DEFINED(_HEAP_SIZE) ? _HEAP_SIZE : 0x100000;
 
+/* Core0/loader must place and launch Core1 here. This 32 MiB firmware region
+ * does not include the AMP table, VC8000 pool, or display framebuffer. */
  MEMORY
 {
    DDR_BASEADDR : ORIGIN = 0x88000000, LENGTH = 0x2000000

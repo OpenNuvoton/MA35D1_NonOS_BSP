@@ -7,7 +7,8 @@
  * @copyright (C) 2024 Nuvoton Technology Corp. All rights reserved.
 *****************************************************************************/
 
-/* Configurable parameters */
+/* Core0 must agree on this resource-table base, descriptor layout and ring
+ * sizes. This AMP region is separate from the USB/video buffers on Core1. */
 #define SHARED_RSC_TABLE       ( 0x84000000UL )
 #define SHARED_MEM_PA          ( SHARED_RSC_TABLE + SHARED_BUF_OFFSET )
 #define RING_TX                ( SHARED_MEM_PA )
@@ -17,6 +18,8 @@
 #define SHARED_MEM_SIZE        ( RING_TX_SIZE + RING_RX_SIZE )
 #define NO_NAME_SERVICE        ( 32 ) /* Number of char supported by ns (must be aligned with word) */
 
+/* Core1 receives on TIMER9 and notifies Core0 on TIMER8; the peer uses the
+ * opposite directions. These timers are not the TIMER2 video diagnostic clock. */
 #define RXIPI_BASE             ( TIMER9 )
 #define RXIPI_IRQ_NUM          (IRQn_ID_t)TMR9_IRQn
 #define TXIPI_BASE             ( TIMER8 )

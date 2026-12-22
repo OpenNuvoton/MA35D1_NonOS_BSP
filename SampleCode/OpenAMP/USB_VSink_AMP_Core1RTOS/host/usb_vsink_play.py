@@ -27,6 +27,8 @@ import time
 
 # USB Device configuration
 TARGET_VID = 0x0416
+# Legacy default: firmware USBD_PID is currently 0x8888. Align the pair before
+# running this utility; see README.md. Kept unchanged for existing host setups.
 TARGET_PID = 0x5963
 ENDPOINT_OUT = 0x01  # Endpoint 1 BULK OUT
 CHUNK_SIZE = 16 * 1024  # 16 KB
@@ -91,6 +93,8 @@ def do_attach(h264_file_path) -> int:
     last_report_time = start_time
     
     try:
+        # Send raw Annex-B bytes, not MP4. Firmware needs AUD NALs to delimit AUs;
+        # CHUNK_SIZE is a USB transfer size, not a video-frame boundary.
         with open(h264_file_path, 'rb') as f:
             while True:
                 data = f.read(CHUNK_SIZE)
